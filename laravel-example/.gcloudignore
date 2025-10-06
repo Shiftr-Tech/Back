@@ -1,0 +1,20 @@
+.git
+.gitignore
+node_modules/
+storage/
+.env
+.env.*
+docker-compose.yml
+*.log
+tests/
+vendor/      # ❗ Only if you run `composer install` in the Dockerfile
+composer.lock.backup
+.DS_Store
+.idea/
+.vscode/
+*.sqlite
+*.zip
+*.tar.gz
+npm-debug.log
+phpunit.xml
+cloudbuild.*.yaml  # optional, keep if not needed in container

@@ -1,0 +1,62 @@
+options:
+  logging: CLOUD_LOGGING_ONLY
+
+steps:
+  # Step 1: Create .env file from secrets
+  - name: 'gcr.io/cloud-builders/gcloud'
+    id: 'Create .env from secrets'
+    entrypoint: 'bash'
+    args:
+      - '-c'
+      - |
+        echo 'APP_NAME="Laravel example"' >> .env
+        echo "APP_ENV=development" >> .env
+        echo "APP_DEBUG=true" >> .env
+        echo "APP_URL=$(gcloud secrets versions access latest --secret=API_DEV_APP_URL)" >> .env
+        echo "APP_KEY=$(gcloud secrets versions access latest --secret=API_DEV_APP_KEY)" >> .env
+
+        echo "DB_CONNECTION=mysql" >> .env
+        echo "DB_HOST=127.0.0.1" >> .env
+        echo "DB_PORT=3306" >> .env
+        echo "DB_DATABASE=$(gcloud secrets versions access latest --secret=API_DEV_DB_NAME)" >> .env
+        echo "DB_USERNAME=$(gcloud secrets versions access latest --secret=API_DB_USER)" >> .env
+        echo "DB_PASSWORD=$(gcloud secrets versions access latest --secret=API_DB_PASSWORD)" >> .env
+        echo "DB_SOCKET=\"/cloudsql/$_CLOUDSQL_INSTANCE\"" >> .env
+
+        echo "SESSION_DRIVER=database" >> .env
+        echo "QUEUE_CONNECTION=database" >> .env
+
+        echo "CORS_ALLOWED_ORIGINS=$(gcloud secrets versions access latest --secret=API_DEV_CORS_ALLOWED_ORIGINS)" >> .env
+
+        echo "TWILIO_SID=$(gcloud secrets versions access latest --secret=API_TWILIO_SID)" >> .env
+        echo "TWILIO_AUTH_TOKEN=$(gcloud secrets versions access latest --secret=API_TWILIO_AUTH_TOKEN)" >> .env
+        echo "TWILIO_FROM=$(gcloud secrets versions access latest --secret=API_TWILIO_PHONE_NUMBER)" >> .env
+
+        echo "GOOGLE_CLOUD_PROJECT=$(gcloud config get-value project)" >> .env
+        echo "GOOGLE_CLOUD_STORAGE_BUCKET=$(gcloud secrets versions access latest --secret=API_GOOGLE_CLOUD_STORAGE_BUCKET)" >> .env
+
+        echo "JWT_SECRET=$(gcloud secrets versions access latest --secret=API_JWT_SECRET)" >> .env
+
+  # Step 2: Build and tag Docker image
+  - name: 'gcr.io/cloud-builders/docker'
+    args: ['build', '-t', '$_IMAGE', '.']
+
+  # Step 3: Push Docker image to Artifact Registry
+  - name: 'gcr.io/cloud-builders/docker'
+    args: ['push', '$_IMAGE']
+
+  # Step 4: Deploy to Cloud Run
+  - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
+    entrypoint: 'gcloud'
+    args:
+      - run
+      - deploy
+      - $_SERVICE
+      - --image=$_IMAGE
+      - --region=$_REGION
+      - --platform=managed
+      - --allow-unauthenticated
+      - --add-cloudsql-instances=$_CLOUDSQL_INSTANCE
+
+images:
+  - $_IMAGE
